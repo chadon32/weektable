@@ -136,6 +136,6 @@ export function estimateIngredientCents(
   // Unknown ingredient: section base ± stable jitter, damped by quantity.
   const base = SECTION_FALLBACK_CENTS[guessStoreSection(n)] ?? 200;
   const jitter = 0.85 + (hashString(n) % 31) / 100; // 0.85–1.15
-  const damp = Math.min(4, Math.max(0.05, Math.sqrt(qty) * 0.25));
+  const damp = Math.min(4, qty <= 1 ? qty : Math.sqrt(qty));
   return clamp(base * jitter * damp);
 }
