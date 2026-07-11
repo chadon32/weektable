@@ -6,3 +6,4 @@ export * from "./demo-plan.js";
 export * from "./prompts/meal-planner.js";
 export * from "./rng.js";
 export * from "./pricing.js";
+export * from "./meal-bank.js";
