@@ -1,0 +1,189 @@
+import { describe, it, expect } from "vitest";
+import type { OnboardingPayload } from "@weektable/shared";
+import {
+  buildDemoWeeklyPlan,
+  buildDemoMealVariation,
+  mealTotalCents,
+} from "./demo-plan.js";
+import { MEAL_BANK } from "./meal-bank.js";
+
+const prefs = (over: Partial<OnboardingPayload> = {}): Partial<OnboardingPayload> => ({
+  displayName: "Alex",
+  householdSize: 2,
+  allergies: [],
+  dislikedIngredients: [],
+  cuisines: ["Italian", "Mexican"],
+  spiceLevel: 2,
+  cookingStyle: "Simple weeknight",
+  budgetCentsWeek: 12000,
+  maxCookMinutes: 60,
+  goals: ["time"],
+  location: "Phoenix, AZ",
+  ...over,
+});
+
+const allMeals = (plan: ReturnType<typeof buildDemoWeeklyPlan>) =>
+  plan.days.flatMap((d) => d.meals);
+const titlesOf = (plan: ReturnType<typeof buildDemoWeeklyPlan>, type: string) =>
+  plan.days.map((d) => d.meals.find((m) => m.mealType === type)!.title);
+
+describe("buildDemoWeeklyPlan", () => {
+  it("★ never includes allergens or dislikes across many seeds", () => {
+    const p = prefs({ allergies: ["peanut", "shrimp"], dislikedIngredients: ["mushroom"] });
+    for (let seed = 1; seed <= 25; seed++) {
+      for (const meal of allMeals(buildDemoWeeklyPlan(p, seed))) {
+        const hay = [meal.title, ...meal.ingredients.map((i) => i.name)]
+          .join(" ")
+          .toLowerCase();
+        expect(hay).not.toContain("peanut");
+        expect(hay).not.toContain("shrimp");
+        expect(hay).not.toContain("mushroom");
+      }
+    }
+  });
+
+  it("is deterministic for the same seed and varied across seeds", () => {
+    const a = buildDemoWeeklyPlan(prefs(), 42);
+    const b = buildDemoWeeklyPlan(prefs(), 42);
+    expect(a).toEqual(b);
+    const dinnerSets = new Set(
+      [1, 2, 3, 4, 5].map((s) =>
+        JSON.stringify(titlesOf(buildDemoWeeklyPlan(prefs(), s), "dinner")),
+      ),
+    );
+    expect(dinnerSets.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("follows the week patterns: 3 breakfasts, 4 lunches, 7 distinct dinners", () => {
+    const plan = buildDemoWeeklyPlan(prefs(), 7);
+    expect(plan.days).toHaveLength(7);
+    const b = titlesOf(plan, "breakfast");
+    expect(b[0]).toBe(b[1]);
+    expect(b[2]).toBe(b[3]);
+    expect(b[4]).toBe(b[5]);
+    expect(b[6]).toBe(b[0]);
+    expect(new Set(b).size).toBe(3);
+    const l = titlesOf(plan, "lunch");
+    expect(l[0]).toBe(l[1]);
+    expect(l[2]).toBe(l[3]);
+    expect(l[4]).toBe(l[5]);
+    expect(new Set(l).size).toBe(4);
+    const d = titlesOf(plan, "dinner");
+    expect(new Set(d).size).toBe(7);
+  });
+
+  it("respects maxCookMinutes when the pool allows", () => {
+    const plan = buildDemoWeeklyPlan(prefs({ maxCookMinutes: 30 }), 3);
+    for (const meal of allMeals(plan)) {
+      expect(meal.prepMin + meal.cookMin).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it("relaxes time (never allergens) when the pool is too small", () => {
+    const p = prefs({ maxCookMinutes: 5, allergies: ["shrimp"] });
+    const plan = buildDemoWeeklyPlan(p, 9);
+    expect(allMeals(plan)).toHaveLength(21);
+    for (const meal of allMeals(plan)) {
+      const hay = [meal.title, ...meal.ingredients.map((i) => i.name)]
+        .join(" ")
+        .toLowerCase();
+      expect(hay).not.toContain("shrimp");
+    }
+  });
+
+  it("scales servings and quantities to household size", () => {
+    const two = buildDemoWeeklyPlan(prefs({ householdSize: 2 }), 11);
+    const four = buildDemoWeeklyPlan(prefs({ householdSize: 4 }), 11);
+    for (let d = 0; d < 7; d++) {
+      for (let m = 0; m < 3; m++) {
+        const m2 = two.days[d].meals[m];
+        const m4 = four.days[d].meals[m];
+        expect(m4.title).toBe(m2.title);
+        expect(m4.servings).toBe(4);
+        expect(m4.ingredients[0].quantity).toBeCloseTo(
+          m2.ingredients[0].quantity * 2,
+          1,
+        );
+      }
+    }
+  });
+
+  it("writes the summary from the actual selection", () => {
+    const plan = buildDemoWeeklyPlan(prefs(), 13);
+    expect(plan.weekSummary.length).toBeGreaterThan(20);
+    expect(plan.weekSummary).toContain("·");
+  });
+});
+
+describe("buildDemoMealVariation", () => {
+  const alfredo = MEAL_BANK.find((m) => m.title === "One-Pot Chicken Alfredo")!;
+  const ziti = MEAL_BANK.find((m) => m.title === "Baked Ziti")!;
+  const risotto = MEAL_BANK.find((m) => m.title === "Creamy Mushroom Risotto")!;
+
+  it("matches the current meal's type and avoids plan titles", () => {
+    const plan = buildDemoWeeklyPlan(prefs(), 7);
+    const planTitles = allMeals(plan).map((m) => m.title);
+    const current = plan.days[0].meals.find((m) => m.mealType === "breakfast")!;
+    const result = buildDemoMealVariation(current.title, "swap", {
+      currentMeal: current,
+      excludeTitles: planTitles,
+      seed: 1,
+    });
+    expect(result.mealType).toBe("breakfast");
+    expect(result.title).not.toBe(current.title);
+    expect(planTitles).not.toContain(result.title);
+  });
+
+  it("cheaper actually costs less", () => {
+    const result = buildDemoMealVariation(alfredo.title, "cheaper", {
+      currentMeal: alfredo,
+      seed: 2,
+    });
+    expect(mealTotalCents(result)).toBeLessThan(mealTotalCents(alfredo));
+  });
+
+  it("faster actually takes less time", () => {
+    const result = buildDemoMealVariation(ziti.title, "faster", {
+      currentMeal: ziti,
+      seed: 3,
+    });
+    expect(result.prepMin + result.cookMin).toBeLessThan(
+      ziti.prepMin + ziti.cookMin,
+    );
+  });
+
+  it("higher_protein actually has more protein", () => {
+    const result = buildDemoMealVariation(risotto.title, "higher_protein", {
+      currentMeal: risotto,
+      seed: 4,
+    });
+    expect(result.nutrition.proteinG).toBeGreaterThan(
+      risotto.nutrition.proteinG,
+    );
+  });
+
+  it("★ respects allergies and is seed-deterministic", () => {
+    const a = buildDemoMealVariation(alfredo.title, "swap", {
+      currentMeal: alfredo,
+      allergies: ["chicken", "shrimp"],
+      seed: 5,
+    });
+    const b = buildDemoMealVariation(alfredo.title, "swap", {
+      currentMeal: alfredo,
+      allergies: ["chicken", "shrimp"],
+      seed: 5,
+    });
+    expect(a).toEqual(b);
+    const hay = [a.title, ...a.ingredients.map((i) => i.name)]
+      .join(" ")
+      .toLowerCase();
+    expect(hay).not.toContain("chicken");
+    expect(hay).not.toContain("shrimp");
+  });
+
+  it("keeps working with the legacy 2-arg call", () => {
+    const result = buildDemoMealVariation("Some Old Meal", "swap");
+    expect(result.title.length).toBeGreaterThan(3);
+    expect(result.ingredients.length).toBeGreaterThanOrEqual(1);
+  });
+});
