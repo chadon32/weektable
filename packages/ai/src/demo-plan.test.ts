@@ -6,6 +6,7 @@ import {
   mealTotalCents,
 } from "./demo-plan.js";
 import { MEAL_BANK } from "./meal-bank.js";
+import { mealContainsAllergen } from "./allergen-filter.js";
 
 const prefs = (over: Partial<OnboardingPayload> = {}): Partial<OnboardingPayload> => ({
   displayName: "Alex",
@@ -185,5 +186,84 @@ describe("buildDemoMealVariation", () => {
     const result = buildDemoMealVariation("Some Old Meal", "swap");
     expect(result.title.length).toBeGreaterThan(3);
     expect(result.ingredients.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("fallback safety", () => {
+  it("★ fallback never leaks banned terms", () => {
+    const allergies = ["egg", "yogurt"];
+    const dislikedIngredients = ["oat", "tofu", "bagel", "flour"];
+    const banned = [...allergies, ...dislikedIngredients];
+    const p = prefs({ allergies, dislikedIngredients });
+
+    // Premise: this ban list blocks every bank breakfast, so pickForType
+    // must fall through to the sanitized fallback for every seed below.
+    const breakfastBank = MEAL_BANK.filter((m) => m.mealType === "breakfast");
+    expect(breakfastBank.length).toBeGreaterThan(0);
+    expect(breakfastBank.every((m) => mealContainsAllergen(m, banned))).toBe(
+      true,
+    );
+
+    for (let seed = 1; seed <= 25; seed++) {
+      const plan = buildDemoWeeklyPlan(p, seed);
+      expect(allMeals(plan)).toHaveLength(21);
+
+      const breakfasts = plan.days.map(
+        (d) => d.meals.find((m) => m.mealType === "breakfast")!,
+      );
+      // A single repeated title (instead of the normal 3-distinct rotation)
+      // confirms every day fell back to the singleton sanitized fallback.
+      expect(new Set(breakfasts.map((m) => m.title)).size).toBe(1);
+
+      for (const meal of breakfasts) {
+        const hay = [meal.title, ...meal.ingredients.map((i) => i.name)]
+          .join(" ")
+          .toLowerCase();
+        for (const term of banned) {
+          expect(hay).not.toContain(term);
+        }
+      }
+    }
+  });
+
+  it("snack variation doesn't crash and stays a snack", () => {
+    const result = buildDemoMealVariation("Some Snack", "swap", {
+      currentMeal: {
+        mealType: "snack",
+        title: "Some Snack",
+        prepMin: 5,
+        cookMin: 0,
+        servings: 2,
+        instructions: ["a", "b", "c"],
+        nutrition: { calories: 200, proteinG: 5, carbsG: 30, fatG: 6 },
+        ingredients: [{ name: "crackers", quantity: 10, unit: "pieces" }],
+      },
+      allergies: ["peanut"],
+      seed: 3,
+    });
+    expect(result.mealType).toBe("snack");
+    const hay = [result.title, ...result.ingredients.map((i) => i.name)]
+      .join(" ")
+      .toLowerCase();
+    expect(hay).not.toContain("peanut");
+  });
+
+  it("pathological full ban throws (never serves allergens)", () => {
+    const p = prefs({
+      allergies: ["egg", "yogurt"],
+      dislikedIngredients: [
+        "oat",
+        "tofu",
+        "bagel",
+        "flour",
+        "banana",
+        "honey",
+        "greens",
+        "rice",
+        "potato",
+        "olive oil",
+      ],
+    });
+    expect(() => buildDemoWeeklyPlan(p, 1)).toThrow(/allergen-safe/);
   });
 });

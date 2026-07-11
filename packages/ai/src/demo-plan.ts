@@ -43,7 +43,7 @@ function totalMin(m: { prepMin: number; cookMin: number }): number {
 }
 
 /** Allergen-light last resorts, sanitized against banned terms at use time. */
-const SAFE_FALLBACKS: Record<BankMealType, MealBankEntry> = {
+const SAFE_FALLBACKS: Record<PlannedMeal["mealType"], MealBankEntry> = {
   breakfast: {
     mealType: "breakfast", title: "Warm Honey Oats", cuisine: "American",
     tags: ["budget", "fast", "vegetarian"], prepMin: 5, cookMin: 5, servings: 2,
@@ -79,14 +79,70 @@ const SAFE_FALLBACKS: Record<BankMealType, MealBankEntry> = {
     ],
     instructions: ["Toss potatoes and green beans with oil and garlic.", "Roast until browned.", "Season and serve."],
   },
+  snack: {
+    mealType: "snack", title: "Fruit & Yogurt Cups", cuisine: "American",
+    tags: ["fast", "vegetarian"], prepMin: 5, cookMin: 0, servings: 2,
+    nutrition: { calories: 320, proteinG: 18, carbsG: 52, fatG: 6 },
+    ingredients: [
+      { name: "banana", quantity: 1, unit: "whole" },
+      { name: "greek yogurt", quantity: 1, unit: "cup" },
+      { name: "honey", quantity: 1, unit: "tbsp" },
+    ],
+    instructions: ["Slice the banana.", "Spoon yogurt into two cups and top with banana.", "Drizzle with honey and serve."],
+  },
 };
 
-function sanitizedFallback(type: BankMealType, banned: string[]): MealBankEntry {
+/** Neutral filler ingredients used only if a fallback's own ingredients are all banned. */
+const NEUTRAL_INGREDIENTS: PlannedMeal["ingredients"] = [
+  { name: "mixed greens", quantity: 2, unit: "cups" },
+  { name: "rice", quantity: 1, unit: "cup" },
+  { name: "potato", quantity: 1, unit: "whole" },
+  { name: "olive oil", quantity: 1, unit: "tbsp" },
+  { name: "oats", quantity: 1, unit: "cup" },
+];
+
+/** Food-free titles used when a fallback's own title matches a banned term. */
+const NEUTRAL_TITLES: Record<BankMealType | "snack", string> = {
+  breakfast: "Simple Morning Plate",
+  lunch: "Simple Midday Plate",
+  dinner: "Simple Evening Plate",
+  snack: "Simple Snack Plate",
+};
+
+function notBanned(name: string, banned: string[]): boolean {
+  const n = name.toLowerCase();
+  return !banned.some((b) => n.includes(b.trim().toLowerCase()));
+}
+
+/**
+ * Allergen-safe last resort for when the bank has no eligible meal of a
+ * type. Guarantees the returned meal never matches a banned term in its
+ * title or ingredients — allergen/dislike filtering is never relaxed, even
+ * on this path. Throws rather than ever returning an unsafe meal.
+ */
+function sanitizedFallback(
+  type: PlannedMeal["mealType"],
+  banned: string[],
+): MealBankEntry {
   const base = SAFE_FALLBACKS[type];
-  const kept = base.ingredients.filter(
-    (i) => !banned.some((b) => i.name.toLowerCase().includes(b.trim().toLowerCase())),
-  );
-  return { ...base, ingredients: kept.length > 0 ? kept : [base.ingredients[0]] };
+  let ingredients = base.ingredients.filter((i) => notBanned(i.name, banned));
+  if (ingredients.length === 0) {
+    ingredients = NEUTRAL_INGREDIENTS.filter((i) =>
+      notBanned(i.name, banned),
+    ).slice(0, 3);
+  }
+
+  let candidate: MealBankEntry = { ...base, ingredients };
+  if (mealContainsAllergen(candidate, banned)) {
+    candidate = { ...candidate, title: NEUTRAL_TITLES[type] };
+  }
+
+  // Ingredient-less or still-flagged after every substitution: refuse to
+  // serve rather than risk (or fake) an allergen-safe meal.
+  if (ingredients.length === 0 || mealContainsAllergen(candidate, banned)) {
+    throw new Error("No allergen-safe fallback meal available");
+  }
+  return candidate;
 }
 
 function eligible(
@@ -248,7 +304,7 @@ export function buildDemoMealVariation(
   variation: "cheaper" | "faster" | "higher_protein" | "swap",
   opts: VariationOptions = {},
 ): PlannedMeal {
-  const type = (opts.currentMeal?.mealType ?? "dinner") as BankMealType;
+  const type = opts.currentMeal?.mealType ?? "dinner";
   const banned = [
     ...(opts.allergies ?? []),
     ...(opts.dislikedIngredients ?? []),
