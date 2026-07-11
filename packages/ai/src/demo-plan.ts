@@ -102,35 +102,42 @@ const NEUTRAL_INGREDIENTS: PlannedMeal["ingredients"] = [
 ];
 
 /** Food-free titles used when a fallback's own title matches a banned term. */
-const NEUTRAL_TITLES: Record<BankMealType | "snack", string> = {
+const NEUTRAL_TITLES: Record<PlannedMeal["mealType"], string> = {
   breakfast: "Simple Morning Plate",
   lunch: "Simple Midday Plate",
   dinner: "Simple Evening Plate",
   snack: "Simple Snack Plate",
 };
 
-function notBanned(name: string, banned: string[]): boolean {
-  const n = name.toLowerCase();
-  return !banned.some((b) => n.includes(b.trim().toLowerCase()));
+/** Same normalization as mealContainsAllergen: empty/whitespace entries never match. */
+function notBanned(text: string, banned: string[]): boolean {
+  const n = text.toLowerCase();
+  return !banned
+    .map((b) => b.trim().toLowerCase())
+    .filter(Boolean)
+    .some((b) => n.includes(b));
 }
 
 /**
  * Allergen-safe last resort for when the bank has no eligible meal of a
- * type. Guarantees the returned meal never matches a banned term in its
- * title or ingredients — allergen/dislike filtering is never relaxed, even
- * on this path. Throws rather than ever returning an unsafe meal.
+ * type. Guarantees the returned meal never names a banned term in its
+ * title, ingredients, or instructions — allergen/dislike filtering is never
+ * relaxed, even on this path. Throws rather than ever returning an unsafe
+ * meal.
  */
 function sanitizedFallback(
   type: PlannedMeal["mealType"],
   banned: string[],
 ): MealBankEntry {
   const base = SAFE_FALLBACKS[type];
-  let ingredients = base.ingredients.filter((i) => notBanned(i.name, banned));
-  if (ingredients.length === 0) {
-    ingredients = NEUTRAL_INGREDIENTS.filter((i) =>
-      notBanned(i.name, banned),
-    ).slice(0, 3);
-  }
+  const kept = base.ingredients.filter((i) => notBanned(i.name, banned));
+  const ingredients =
+    kept.length > 0
+      ? kept
+      : NEUTRAL_INGREDIENTS.filter((i) => notBanned(i.name, banned)).slice(
+          0,
+          3,
+        );
 
   let candidate: MealBankEntry = { ...base, ingredients };
   if (mealContainsAllergen(candidate, banned)) {
@@ -141,6 +148,25 @@ function sanitizedFallback(
   // serve rather than risk (or fake) an allergen-safe meal.
   if (ingredients.length === 0 || mealContainsAllergen(candidate, banned)) {
     throw new Error("No allergen-safe fallback meal available");
+  }
+
+  // Base instructions narrate the base recipe, and mealContainsAllergen
+  // does not inspect instructions. If the meal was altered in any way, or a
+  // base step itself names a banned term, regenerate neutral steps from the
+  // final (already-safe) ingredient list; otherwise keep the originals.
+  const altered =
+    kept.length !== base.ingredients.length ||
+    candidate.title !== base.title ||
+    base.instructions.some((s) => !notBanned(s, banned));
+  if (altered) {
+    candidate = {
+      ...candidate,
+      instructions: [
+        `Combine ${ingredients.map((i) => i.name).join(", ")}.`,
+        "Season simply and plate.",
+        "Serve fresh.",
+      ],
+    };
   }
   return candidate;
 }

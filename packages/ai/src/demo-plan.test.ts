@@ -248,6 +248,61 @@ describe("fallback safety", () => {
     expect(hay).not.toContain("peanut");
   });
 
+  it("★ fallback instructions never name banned foods", () => {
+    const allergies = ["egg", "yogurt"];
+    const dislikedIngredients = ["oat", "tofu", "bagel", "flour"];
+    const banned = [...allergies, ...dislikedIngredients];
+    const p = prefs({ allergies, dislikedIngredients });
+    for (let seed = 1; seed <= 10; seed++) {
+      const plan = buildDemoWeeklyPlan(p, seed);
+      for (const day of plan.days) {
+        const breakfast = day.meals.find((m) => m.mealType === "breakfast")!;
+        expect(breakfast.instructions.length).toBeGreaterThanOrEqual(3);
+        const hay = breakfast.instructions.join(" ").toLowerCase();
+        for (const term of banned) {
+          expect(hay).not.toContain(term);
+        }
+      }
+    }
+  });
+
+  it("replaces instructions when only a step (not title/ingredients) names a banned term", () => {
+    // These bans empty the bank's breakfast pool but leave the fallback's
+    // title and ingredients untouched; only the step "…until creamy." matches.
+    const p = prefs({
+      allergies: ["egg", "milk", "tofu", "bagel", "greek yogurt", "creamy"],
+    });
+    const plan = buildDemoWeeklyPlan(p, 4);
+    const breakfast = plan.days[0].meals.find(
+      (m) => m.mealType === "breakfast",
+    )!;
+    expect(breakfast.ingredients.length).toBeGreaterThan(0);
+    const hay = breakfast.instructions.join(" ").toLowerCase();
+    expect(hay).not.toContain("creamy");
+  });
+
+  it("ignores empty/whitespace ban entries instead of throwing", () => {
+    const p = prefs({
+      allergies: ["", "  ", "egg", "yogurt"],
+      dislikedIngredients: ["oat", "tofu", "bagel", "flour"],
+    });
+    const plan = buildDemoWeeklyPlan(p, 2);
+    expect(allMeals(plan)).toHaveLength(21);
+    const breakfast = plan.days[0].meals.find(
+      (m) => m.mealType === "breakfast",
+    )!;
+    const hay = [
+      breakfast.title,
+      ...breakfast.ingredients.map((i) => i.name),
+      ...breakfast.instructions,
+    ]
+      .join(" ")
+      .toLowerCase();
+    for (const term of ["egg", "yogurt", "oat", "tofu", "bagel", "flour"]) {
+      expect(hay).not.toContain(term);
+    }
+  });
+
   it("pathological full ban throws (never serves allergens)", () => {
     const p = prefs({
       allergies: ["egg", "yogurt"],
