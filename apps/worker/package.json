@@ -1,0 +1,14 @@
+{
+  "name": "@weektable/worker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo \"Worker jobs run inline in apps/web API routes for P1; extract to Inngest in production scale-out.\"",
+    "dev": "echo \"Use apps/web dev — AI jobs are server routes.\""
+  },
+  "dependencies": {
+    "@weektable/ai": "workspace:*",
+    "@weektable/shared": "workspace:*"
+  }
+}

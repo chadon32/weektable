@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server";
+import { getAIProvider, mealContainsAllergen } from "@weektable/ai";
+import { canSwapMeal } from "@weektable/shared";
+import { getSessionId } from "@/lib/session";
+import {
+  getOrCreateDemoUser,
+  replaceMealRecipe,
+  saveDemoUser,
+} from "@/lib/demo-store";
+import { z } from "zod";
+
+const BodySchema = z.object({
+  planId: z.string(),
+  mealId: z.string(),
+  mode: z.enum(["swap", "cheaper", "faster", "higher_protein"]),
+});
+
+export async function POST(req: Request) {
+  const parsed = BodySchema.safeParse(await req.json());
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+  const { planId, mealId, mode } = parsed.data;
+  const sessionId = await getSessionId();
+  const user = getOrCreateDemoUser(sessionId);
+
+  if (!user.onboarding) {
+    return NextResponse.json({ error: "No preferences" }, { status: 400 });
+  }
+  if (!canSwapMeal(user.swapsUsed, user.tier)) {
+    return NextResponse.json(
+      {
+        error: "Free swap limit reached (3 / week). Upgrade to Pro.",
+        code: "QUOTA_SWAP",
+      },
+      { status: 403 },
+    );
+  }
+
+  const plan = user.plans.find((p) => p.id === planId);
+  const meal = plan?.meals.find((m) => m.id === mealId);
+  if (!plan || !meal) {
+    return NextResponse.json({ error: "Meal not found" }, { status: 404 });
+  }
+  const current = user.recipes[meal.recipeId];
+  if (!current) {
+    return NextResponse.json({ error: "Recipe not found" }, { status: 404 });
+  }
+
+  try {
+    const provider = getAIProvider();
+    let variation = await provider.generateMealVariation({
+      currentMealTitle: current.title,
+      preferences: user.onboarding,
+      variation: mode,
+    });
+    if (mealContainsAllergen(variation, user.onboarding.allergies)) {
+      variation = await provider.generateMealVariation({
+        currentMealTitle: current.title,
+        preferences: user.onboarding,
+        variation: mode,
+      });
+      if (mealContainsAllergen(variation, user.onboarding.allergies)) {
+        return NextResponse.json(
+          { error: "Variation violated allergies; try again" },
+          { status: 422 },
+        );
+      }
+    }
+    const recipeId = replaceMealRecipe(user, planId, mealId, variation);
+    return NextResponse.json({ recipeId, mealId, planId });
+  } catch (e) {
+    saveDemoUser(user);
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Swap failed" },
+      { status: 500 },
+    );
+  }
+}

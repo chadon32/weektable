@@ -1,0 +1,183 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { AppNav } from "@/components/app-nav";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+interface MealRow {
+  id: string;
+  dayOfWeek: number;
+  mealType: string;
+  recipeId: string;
+  recipe: {
+    id: string;
+    title: string;
+    prepMin: number;
+    cookMin: number;
+    nutrition: { calories: number; proteinG: number };
+  } | null;
+}
+
+interface PlanData {
+  plan: {
+    id: string;
+    weekStart: string;
+    weekSummary: string;
+    status: string;
+    meals: MealRow[];
+  };
+}
+
+export default function PlanPage() {
+  const params = useParams();
+  const id = params.id as string;
+  const [data, setData] = useState<PlanData | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    const res = await fetch(`/api/plans/${id}`);
+    if (res.ok) setData(await res.json());
+  }
+
+  useEffect(() => {
+    load();
+  }, [id]);
+
+  async function act(mealId: string, mode: "swap" | "cheaper" | "faster" | "higher_protein") {
+    setBusy(mealId + mode);
+    setError(null);
+    try {
+      const res = await fetch("/api/jobs/meal-swap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: id, mealId, mode }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error ?? "Failed");
+        return;
+      }
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-stone-500">
+        Loading plan…
+      </div>
+    );
+  }
+
+  const byDay = DAYS.map((label, dayOfWeek) => ({
+    label,
+    dayOfWeek,
+    meals: data.plan.meals.filter((m) => m.dayOfWeek === dayOfWeek),
+  }));
+
+  return (
+    <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+      <header className="border-b border-stone-200 bg-white">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+          <Link href="/dashboard" className="text-sm text-stone-600 hover:text-stone-900">
+            ← Dashboard
+          </Link>
+          <AppNav />
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="weektable-display text-3xl font-semibold">
+              Week of {data.plan.weekStart}
+            </h1>
+            <p className="mt-2 max-w-2xl text-stone-600">{data.plan.weekSummary}</p>
+          </div>
+          <Link href={`/plans/${id}/list`}>
+            <Button>Shopping list</Button>
+          </Link>
+        </div>
+
+        {error && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {error}
+          </div>
+        )}
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {byDay.map((day) => (
+            <Card key={day.dayOfWeek}>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-base">
+                  {day.label}
+                  <Badge>{day.meals.length} meals</Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {day.meals.length === 0 && (
+                  <p className="text-sm text-stone-400">No meals</p>
+                )}
+                {day.meals.map((m) => (
+                  <div
+                    key={m.id}
+                    className="rounded-xl border border-stone-100 bg-stone-50/80 p-3"
+                  >
+                    <p className="text-xs font-medium uppercase tracking-wide text-stone-400">
+                      {m.mealType}
+                    </p>
+                    {m.recipe ? (
+                      <>
+                        <Link
+                          href={`/recipes/${m.recipe.id}`}
+                          className="mt-1 block font-medium text-emerald-950 hover:underline"
+                        >
+                          {m.recipe.title}
+                        </Link>
+                        <p className="mt-1 text-xs text-stone-500">
+                          {m.recipe.prepMin + m.recipe.cookMin} min · ~
+                          {m.recipe.nutrition.calories} kcal ·{" "}
+                          {m.recipe.nutrition.proteinG}g protein
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {(
+                            [
+                              ["swap", "Swap"],
+                              ["cheaper", "Cheaper"],
+                              ["faster", "Faster"],
+                              ["higher_protein", "Protein"],
+                            ] as const
+                          ).map(([mode, label]) => (
+                            <Button
+                              key={mode}
+                              size="sm"
+                              variant="outline"
+                              disabled={busy !== null}
+                              onClick={() => act(m.id, mode)}
+                            >
+                              {busy === m.id + mode ? "…" : label}
+                            </Button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-sm text-stone-400">Missing recipe</p>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}

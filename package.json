@@ -1,0 +1,11 @@
+{
+  "name": "weektable",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm --filter @weektable/web dev",
+    "build": "pnpm --filter @weektable/shared build && pnpm --filter @weektable/ai build && pnpm --filter @weektable/web build",
+    "test": "pnpm --filter @weektable/shared test && pnpm --filter @weektable/ai test && pnpm --filter @weektable/web test",
+    "lint": "pnpm --filter @weektable/web lint"
+  }
+}
