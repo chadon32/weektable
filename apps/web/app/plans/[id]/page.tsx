@@ -7,6 +7,7 @@ import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlateTile } from "@/components/plate-tile";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -136,17 +137,22 @@ export default function PlanPage() {
                     </p>
                     {m.recipe ? (
                       <>
-                        <Link
-                          href={`/recipes/${m.recipe.id}`}
-                          className="mt-1 block font-medium text-emerald-950 hover:underline"
-                        >
-                          {m.recipe.title}
-                        </Link>
-                        <p className="mt-1 text-xs text-stone-500">
-                          {m.recipe.prepMin + m.recipe.cookMin} min · ~
-                          {m.recipe.nutrition.calories} kcal ·{" "}
-                          {m.recipe.nutrition.proteinG}g protein
-                        </p>
+                        <div className="mt-1 flex items-start gap-3">
+                          <PlateTile size="sm" title={m.recipe.title} />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/recipes/${m.recipe.id}`}
+                              className="block font-medium text-forest hover:underline"
+                            >
+                              {m.recipe.title}
+                            </Link>
+                            <p className="mt-1 text-xs text-stone-500">
+                              {m.recipe.prepMin + m.recipe.cookMin} min · ~
+                              {m.recipe.nutrition.calories} kcal ·{" "}
+                              {m.recipe.nutrition.proteinG}g protein
+                            </p>
+                          </div>
+                        </div>
                         <div className="mt-2 flex flex-wrap gap-1">
                           {(
                             [

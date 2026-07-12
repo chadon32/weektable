@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { PlateTile } from "@/components/plate-tile";
 
 interface Recipe {
   id: string;
@@ -53,12 +54,21 @@ export default function RecipePage() {
         </div>
       </header>
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-        <div>
-          <h1 className="weektable-display text-3xl font-semibold">{recipe.title}</h1>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Badge>Prep {recipe.prepMin}m</Badge>
-            <Badge>Cook {recipe.cookMin}m</Badge>
-            <Badge>{recipe.servings} servings</Badge>
+        <div className="flex items-start gap-5">
+          <PlateTile
+            size="lg"
+            title={recipe.title}
+            hint={recipe.ingredients.map((i) => i.name).join(" ")}
+          />
+          <div>
+            <h1 className="weektable-display text-3xl font-semibold">
+              {recipe.title}
+            </h1>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Badge>Prep {recipe.prepMin}m</Badge>
+              <Badge>Cook {recipe.cookMin}m</Badge>
+              <Badge>{recipe.servings} servings</Badge>
+            </div>
           </div>
         </div>
 
