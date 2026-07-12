@@ -12,11 +12,19 @@ export function ChipInput({ value, onChange, placeholder }: ChipInputProps) {
   const [draft, setDraft] = useState("");
 
   function commit() {
-    const v = draft.trim().replace(/,+$/, "").trim();
+    const parts = draft
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
     setDraft("");
-    if (!v) return;
-    if (value.some((x) => x.toLowerCase() === v.toLowerCase())) return;
-    onChange([...value, v]);
+    if (parts.length === 0) return;
+    const next = [...value];
+    for (const p of parts) {
+      if (!next.some((x) => x.toLowerCase() === p.toLowerCase())) {
+        next.push(p);
+      }
+    }
+    if (next.length !== value.length) onChange(next);
   }
 
   return (
