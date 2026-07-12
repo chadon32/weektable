@@ -44,7 +44,7 @@ export function AppNav() {
             className={cn(
               "rounded-full px-3 py-2 text-sm font-medium",
               l.isActive(pathname)
-                ? "bg-emerald-900 text-white"
+                ? "bg-forest text-white"
                 : "text-stone-600 hover:bg-stone-100",
             )}
           >

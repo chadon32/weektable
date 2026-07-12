@@ -25,7 +25,7 @@ export function GenerationOverlay({ status }: { status: "working" | "done" }) {
       role="status"
       aria-live="polite"
     >
-      <p className="text-xs font-semibold tracking-[0.25em] text-emerald-900">
+      <p className="text-xs font-semibold tracking-[0.25em] text-forest">
         WEEKTABLE
       </p>
       {status === "done" ? (
@@ -46,7 +46,7 @@ export function GenerationOverlay({ status }: { status: "working" | "done" }) {
               <span
                 key={i}
                 className={`h-1.5 w-8 rounded-full transition-colors duration-500 ${
-                  i <= stage ? "bg-emerald-900" : "bg-stone-200"
+                  i <= stage ? "bg-forest" : "bg-stone-200"
                 }`}
               />
             ))}
