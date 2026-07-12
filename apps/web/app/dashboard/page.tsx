@@ -7,6 +7,7 @@ import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { GenerationOverlay } from "@/components/generation-overlay";
 import type { QuotaSnapshot } from "@weektable/shared";
 
 interface MeResponse {
@@ -29,7 +30,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [genStatus, setGenStatus] = useState<null | "working" | "done">(null);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
@@ -45,20 +46,25 @@ export default function DashboardPage() {
   }, []);
 
   async function generate() {
-    setGenerating(true);
+    setGenStatus("working");
     setError(null);
+    const startedAt = Date.now();
     try {
       const res = await fetch("/api/jobs/weekly-plan", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Failed");
+        setGenStatus(null);
+        setError(data.error ?? "Generation failed");
         return;
       }
-      router.push(`/plans/${data.mealPlanId}`);
+      const remaining = Math.max(0, 4200 - (Date.now() - startedAt));
+      setTimeout(() => {
+        setGenStatus("done");
+        setTimeout(() => router.push(`/plans/${data.mealPlanId}`), 700);
+      }, remaining);
     } catch {
+      setGenStatus(null);
       setError("Network error");
-    } finally {
-      setGenerating(false);
     }
   }
 
@@ -81,6 +87,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+      {genStatus && <GenerationOverlay status={genStatus} />}
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <span className="text-xs font-semibold tracking-[0.2em] text-emerald-900">
@@ -103,8 +110,11 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={generate} disabled={generating || !me.quota.canCreateWeeklyPlan}>
-              {generating ? "Building your week…" : "Generate this week"}
+            <Button
+              onClick={generate}
+              disabled={genStatus !== null || !me.quota.canCreateWeeklyPlan}
+            >
+              {genStatus ? "Building your week…" : "Generate this week"}
             </Button>
             {me.tier === "free" ? (
               <Button variant="outline" onClick={() => setTier("pro")}>
