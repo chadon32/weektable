@@ -46,6 +46,7 @@ export default function PantryPage() {
   }
 
   async function remove(name: string) {
+    setError(null);
     const res = await fetch("/api/pantry", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
