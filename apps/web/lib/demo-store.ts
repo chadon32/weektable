@@ -1,6 +1,6 @@
 import type { OnboardingPayload, SubscriptionTier } from "@weektable/shared";
 import type { PlannedMeal, WeeklyMealPlan } from "@weektable/ai";
-import { guessStoreSection } from "@weektable/ai";
+import { estimateIngredientCents, guessStoreSection } from "@weektable/ai";
 import { startOfUtcWeek } from "./quotas";
 
 export interface DemoRecipe {
@@ -126,6 +126,61 @@ function id(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * Aggregate a plan's meals into shopping items. When `previous` is given
+ * (rebuild after a swap), surviving ingredient names keep their id,
+ * checked, and haveAtHome flags; prices recompute deterministically.
+ */
+function buildShoppingItems(
+  user: DemoState,
+  meals: DemoMeal[],
+  previous?: DemoShoppingItem[],
+): DemoShoppingItem[] {
+  const prevByKey = new Map<string, DemoShoppingItem>();
+  for (const p of previous ?? []) prevByKey.set(p.name.toLowerCase(), p);
+
+  const agg = new Map<string, DemoShoppingItem>();
+  for (const m of meals) {
+    const r = user.recipes[m.recipeId];
+    if (!r) continue;
+    for (const ing of r.ingredients) {
+      const key = ing.name.toLowerCase();
+      const existing = agg.get(key);
+      if (existing) {
+        existing.quantity += ing.quantity;
+        continue;
+      }
+      const prev = prevByKey.get(key);
+      agg.set(key, {
+        id: prev?.id ?? id("item"),
+        name: ing.name,
+        quantity: ing.quantity,
+        unit: ing.unit,
+        section: guessStoreSection(ing.name),
+        estCents: 0, // finalized below once quantities are summed
+        checked: prev?.checked ?? false,
+        haveAtHome:
+          prev?.haveAtHome ??
+          user.pantry.some(
+            (p) =>
+              p.toLowerCase().includes(key) || key.includes(p.toLowerCase()),
+          ),
+      });
+    }
+  }
+
+  const items = Array.from(agg.values());
+  for (const item of items) {
+    item.quantity = Math.round(item.quantity * 10) / 10;
+    item.estCents = estimateIngredientCents(
+      item.name,
+      item.quantity,
+      item.unit,
+    );
+  }
+  return items;
+}
+
 export function persistWeeklyPlan(
   user: DemoState,
   plan: WeeklyMealPlan,
@@ -134,7 +189,6 @@ export function persistWeeklyPlan(
   const planId = id("plan");
   const listId = id("list");
   const meals: DemoMeal[] = [];
-  const agg = new Map<string, DemoShoppingItem>();
 
   for (const day of plan.days) {
     for (const m of day.meals) {
@@ -156,31 +210,10 @@ export function persistWeeklyPlan(
         recipeId,
         servings: m.servings,
       });
-      for (const ing of m.ingredients) {
-        const key = ing.name.toLowerCase();
-        const existing = agg.get(key);
-        const haveAtHome = user.pantry.some((p) =>
-          p.toLowerCase().includes(key) || key.includes(p.toLowerCase()),
-        );
-        if (existing) {
-          existing.quantity += ing.quantity;
-        } else {
-          agg.set(key, {
-            id: id("item"),
-            name: ing.name,
-            quantity: ing.quantity,
-            unit: ing.unit,
-            section: guessStoreSection(ing.name),
-            estCents: Math.round(200 + Math.random() * 600),
-            checked: false,
-            haveAtHome,
-          });
-        }
-      }
     }
   }
 
-  user.shoppingLists[listId] = Array.from(agg.values());
+  user.shoppingLists[listId] = buildShoppingItems(user, meals);
   user.plans.unshift({
     id: planId,
     weekStart,
@@ -228,32 +261,11 @@ export function replaceMealRecipe(
   meal.recipeId = recipeId;
   meal.servings = planned.servings;
 
-  // rebuild shopping list
-  const agg = new Map<string, DemoShoppingItem>();
-  for (const m of plan.meals) {
-    const r = user.recipes[m.recipeId];
-    if (!r) continue;
-    for (const ing of r.ingredients) {
-      const key = ing.name.toLowerCase();
-      const existing = agg.get(key);
-      if (existing) existing.quantity += ing.quantity;
-      else {
-        agg.set(key, {
-          id: id("item"),
-          name: ing.name,
-          quantity: ing.quantity,
-          unit: ing.unit,
-          section: guessStoreSection(ing.name),
-          estCents: Math.round(200 + Math.random() * 600),
-          checked: false,
-          haveAtHome: user.pantry.some((p) =>
-            p.toLowerCase().includes(key),
-          ),
-        });
-      }
-    }
-  }
-  user.shoppingLists[plan.shoppingListId] = Array.from(agg.values());
+  user.shoppingLists[plan.shoppingListId] = buildShoppingItems(
+    user,
+    plan.meals,
+    user.shoppingLists[plan.shoppingListId],
+  );
   user.swapsUsed += 1;
   saveDemoUser(user);
   return recipeId;

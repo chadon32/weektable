@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAIProvider, mealContainsAllergen } from "@weektable/ai";
+import { getAIProvider, hashString, mealContainsAllergen } from "@weektable/ai";
 import { canSwapMeal } from "@weektable/shared";
 import { getSessionId } from "@/lib/session";
 import {
@@ -49,18 +49,39 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Recipe not found" }, { status: 404 });
   }
 
+  const excludeTitles = plan.meals
+    .map((m) => user.recipes[m.recipeId]?.title)
+    .filter((t): t is string => Boolean(t));
+  const currentMeal = {
+    mealType: meal.mealType as "breakfast" | "lunch" | "dinner" | "snack",
+    title: current.title,
+    prepMin: current.prepMin,
+    cookMin: current.cookMin,
+    servings: current.servings,
+    instructions: current.instructions,
+    nutrition: current.nutrition,
+    ingredients: current.ingredients,
+  };
+  const seed = hashString(`${planId}:${mealId}:${mode}:${user.swapsUsed}`);
+
   try {
     const provider = getAIProvider();
     let variation = await provider.generateMealVariation({
       currentMealTitle: current.title,
       preferences: user.onboarding,
       variation: mode,
+      currentMeal,
+      excludeTitles,
+      seed,
     });
     if (mealContainsAllergen(variation, user.onboarding.allergies)) {
       variation = await provider.generateMealVariation({
         currentMealTitle: current.title,
         preferences: user.onboarding,
         variation: mode,
+        currentMeal,
+        excludeTitles,
+        seed: seed + 1,
       });
       if (mealContainsAllergen(variation, user.onboarding.allergies)) {
         return NextResponse.json(

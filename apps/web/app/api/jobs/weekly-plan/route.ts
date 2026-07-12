@@ -48,6 +48,7 @@ export async function POST() {
       preferences: user.onboarding,
       pantryNames: user.pantry,
       weekStartIso: mondayIso(),
+      seed: Date.now() + user.weeklyPlansUsed,
     });
 
     let filtered = filterAllergensFromPlan(plan, user.onboarding.allergies);
@@ -57,6 +58,7 @@ export async function POST() {
         pantryNames: user.pantry,
         weekStartIso: mondayIso(),
         variationHint: `CRITICAL: remove allergens: ${filtered.violations.join("; ")}`,
+        seed: Date.now() + user.weeklyPlansUsed + 1,
       });
       filtered = filterAllergensFromPlan(plan, user.onboarding.allergies);
       if (!filtered.ok) {
