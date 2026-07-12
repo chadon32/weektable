@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSessionId } from "@/lib/session";
-import { getOrCreateDemoUser, saveDemoUser } from "@/lib/demo-store";
+import {
+  getOrCreateDemoUser,
+  normalizeQuotaWeek,
+  saveDemoUser,
+} from "@/lib/demo-store";
 import { z } from "zod";
 
 const Body = z.object({
@@ -15,6 +19,7 @@ export async function POST(req: Request) {
   }
   const sessionId = await getSessionId();
   const user = getOrCreateDemoUser(sessionId);
+  normalizeQuotaWeek(user);
   user.tier = parsed.data.tier;
   if (parsed.data.tier === "pro") {
     user.weeklyPlansUsed = 0;
