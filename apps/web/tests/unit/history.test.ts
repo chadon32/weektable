@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitPlansForTier } from "../../lib/history";
+import { splitPlansForTier, isPlanIndexLocked } from "../../lib/history";
 
 const plans = ["p1", "p2", "p3", "p4", "p5"];
 
@@ -20,5 +20,19 @@ describe("splitPlansForTier", () => {
       visible: plans,
       lockedCount: 0,
     });
+  });
+});
+
+describe("isPlanIndexLocked", () => {
+  it("free tier: indexes within the visible window are unlocked", () => {
+    expect(isPlanIndexLocked(0, "free")).toBe(false);
+    expect(isPlanIndexLocked(1, "free")).toBe(false);
+  });
+  it("free tier: indexes at or beyond the limit are locked", () => {
+    expect(isPlanIndexLocked(2, "free")).toBe(true);
+    expect(isPlanIndexLocked(5, "free")).toBe(true);
+  });
+  it("pro tier: never locked, no matter the index", () => {
+    expect(isPlanIndexLocked(99, "pro")).toBe(false);
   });
 });

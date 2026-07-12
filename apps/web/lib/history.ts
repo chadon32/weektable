@@ -9,3 +9,16 @@ export function splitPlansForTier<T>(
   const visible = plans.slice(0, FREE_LIMITS.planHistory);
   return { visible, lockedCount: plans.length - visible.length };
 }
+
+/** True when the plan at this index (newest-first) is archived for the tier. */
+export function isPlanIndexLocked(
+  index: number,
+  tier: SubscriptionTier,
+): boolean {
+  return tier !== "pro" && index >= FREE_LIMITS.planHistory;
+}
+
+export const HISTORY_LOCKED_BODY = {
+  error: "This plan is in your archive. Upgrade to Pro to unlock full history.",
+  code: "HISTORY_LOCKED",
+} as const;

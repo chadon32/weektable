@@ -8,6 +8,7 @@ import {
   replaceMealRecipe,
   saveDemoUser,
 } from "@/lib/demo-store";
+import { isPlanIndexLocked, HISTORY_LOCKED_BODY } from "@/lib/history";
 import { z } from "zod";
 
 const BodySchema = z.object({
@@ -43,6 +44,10 @@ export async function POST(req: Request) {
   const meal = plan?.meals.find((m) => m.id === mealId);
   if (!plan || !meal) {
     return NextResponse.json({ error: "Meal not found" }, { status: 404 });
+  }
+  const planIndex = user.plans.findIndex((p) => p.id === planId);
+  if (isPlanIndexLocked(planIndex, user.tier)) {
+    return NextResponse.json(HISTORY_LOCKED_BODY, { status: 403 });
   }
   const current = user.recipes[meal.recipeId];
   if (!current) {
