@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChipInput } from "@/components/chip-input";
 import type { PreferenceGoals } from "@weektable/shared";
 
 const GOAL_OPTIONS: { id: PreferenceGoals; label: string }[] = [
@@ -25,9 +26,13 @@ export default function OnboardingPage() {
 
   const [displayName, setDisplayName] = useState("Alex");
   const [householdSize, setHouseholdSize] = useState(2);
-  const [allergies, setAllergies] = useState("");
-  const [dislikes, setDislikes] = useState("");
-  const [cuisines, setCuisines] = useState("Italian, Mexican, American");
+  const [allergies, setAllergies] = useState<string[]>([]);
+  const [dislikes, setDislikes] = useState<string[]>([]);
+  const [cuisines, setCuisines] = useState<string[]>([
+    "Italian",
+    "Mexican",
+    "American",
+  ]);
   const [spiceLevel, setSpiceLevel] = useState(2);
   const [cookingStyle, setCookingStyle] = useState("Simple weeknight");
   const [budget, setBudget] = useState(120);
@@ -53,9 +58,9 @@ export default function OnboardingPage() {
         body: JSON.stringify({
           displayName,
           householdSize,
-          allergies: splitCsv(allergies),
-          dislikedIngredients: splitCsv(dislikes),
-          cuisines: splitCsv(cuisines),
+          allergies,
+          dislikedIngredients: dislikes,
+          cuisines,
           spiceLevel,
           cookingStyle,
           budgetCentsWeek: budget * 100,
@@ -98,19 +103,22 @@ export default function OnboardingPage() {
     </div>,
     <div key="diet" className="space-y-4">
       <div className="space-y-2">
-        <Label>Allergies (comma-separated)</Label>
-        <Input
-          placeholder="peanut, shellfish"
+        <Label>Allergies</Label>
+        <ChipInput
           value={allergies}
-          onChange={(e) => setAllergies(e.target.value)}
+          onChange={setAllergies}
+          placeholder="Type and press Enter — e.g. peanut"
         />
+        <p className="text-xs text-stone-500">
+          Meals containing these are always excluded.
+        </p>
       </div>
       <div className="space-y-2">
         <Label>Disliked ingredients</Label>
-        <Input
-          placeholder="cilantro, mushrooms"
+        <ChipInput
           value={dislikes}
-          onChange={(e) => setDislikes(e.target.value)}
+          onChange={setDislikes}
+          placeholder="e.g. cilantro"
         />
       </div>
       <div className="space-y-2">
@@ -125,7 +133,7 @@ export default function OnboardingPage() {
     <div key="taste" className="space-y-4">
       <div className="space-y-2">
         <Label>Favorite cuisines</Label>
-        <Input value={cuisines} onChange={(e) => setCuisines(e.target.value)} />
+        <ChipInput value={cuisines} onChange={setCuisines} placeholder="e.g. Thai" />
       </div>
       <div className="space-y-2">
         <Label>Spice level (0–5): {spiceLevel}</Label>
@@ -200,6 +208,16 @@ export default function OnboardingPage() {
         <p className="text-sm text-stone-500">
           Step {step + 1} of {steps.length}
         </p>
+        <div className="mt-3 flex gap-2">
+          {steps.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+                i <= step ? "bg-forest" : "bg-stone-200"
+              }`}
+            />
+          ))}
+        </div>
         <h1 className="weektable-display mt-2 text-3xl font-semibold">
           Set your kitchen profile
         </h1>
