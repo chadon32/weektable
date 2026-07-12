@@ -7,6 +7,7 @@ import { canCreateWeeklyPlan } from "@weektable/shared";
 import { getSessionId } from "@/lib/session";
 import {
   getOrCreateDemoUser,
+  normalizeQuotaWeek,
   persistWeeklyPlan,
   saveDemoUser,
 } from "@/lib/demo-store";
@@ -22,6 +23,7 @@ function mondayIso(d = new Date()): string {
 export async function POST() {
   const sessionId = await getSessionId();
   const user = getOrCreateDemoUser(sessionId);
+  normalizeQuotaWeek(user);
 
   if (!user.onboardingComplete || !user.onboarding) {
     return NextResponse.json(

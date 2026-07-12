@@ -4,6 +4,7 @@ import { canSwapMeal } from "@weektable/shared";
 import { getSessionId } from "@/lib/session";
 import {
   getOrCreateDemoUser,
+  normalizeQuotaWeek,
   replaceMealRecipe,
   saveDemoUser,
 } from "@/lib/demo-store";
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
   const { planId, mealId, mode } = parsed.data;
   const sessionId = await getSessionId();
   const user = getOrCreateDemoUser(sessionId);
+  normalizeQuotaWeek(user);
 
   if (!user.onboarding) {
     return NextResponse.json({ error: "No preferences" }, { status: 400 });

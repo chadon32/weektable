@@ -1,6 +1,7 @@
 import type { OnboardingPayload, SubscriptionTier } from "@weektable/shared";
 import type { PlannedMeal, WeeklyMealPlan } from "@weektable/ai";
 import { guessStoreSection } from "@weektable/ai";
+import { startOfUtcWeek } from "./quotas";
 
 export interface DemoRecipe {
   id: string;
@@ -55,6 +56,7 @@ export interface DemoState {
   userId: string;
   email: string;
   tier: SubscriptionTier;
+  quotaWeekKey: string;
   onboarding?: OnboardingPayload;
   onboardingComplete: boolean;
   plans: DemoPlan[];
@@ -82,6 +84,7 @@ export function getOrCreateDemoUser(sessionId: string): DemoState {
       userId: sessionId,
       email: "demo@weektable.app",
       tier: "free",
+      quotaWeekKey: currentWeekKey(),
       onboardingComplete: false,
       plans: [],
       recipes: {},
@@ -98,6 +101,25 @@ export function getOrCreateDemoUser(sessionId: string): DemoState {
 
 export function saveDemoUser(user: DemoState) {
   store().set(user.userId, user);
+}
+
+function currentWeekKey(now = new Date()): string {
+  return startOfUtcWeek(now).toISOString().slice(0, 10);
+}
+
+/**
+ * Weekly quota rollover: on a new UTC week (Monday start), zero the
+ * counters. Missing key (older in-process sessions) counts as a new week.
+ */
+export function normalizeQuotaWeek(user: DemoState, now = new Date()): DemoState {
+  const key = currentWeekKey(now);
+  if (user.quotaWeekKey !== key) {
+    user.quotaWeekKey = key;
+    user.weeklyPlansUsed = 0;
+    user.swapsUsed = 0;
+    saveDemoUser(user);
+  }
+  return user;
 }
 
 function id(prefix: string) {

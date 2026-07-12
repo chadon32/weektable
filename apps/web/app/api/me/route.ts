@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSessionId } from "@/lib/session";
-import { getOrCreateDemoUser } from "@/lib/demo-store";
+import { getOrCreateDemoUser, normalizeQuotaWeek } from "@/lib/demo-store";
 import { buildQuotaSnapshot } from "@/lib/quotas";
 
 export async function GET() {
   const sessionId = await getSessionId();
   const user = getOrCreateDemoUser(sessionId);
+  normalizeQuotaWeek(user);
   const quota = buildQuotaSnapshot(
     user.tier,
     user.weeklyPlansUsed,
