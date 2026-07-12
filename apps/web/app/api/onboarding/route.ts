@@ -41,7 +41,13 @@ export async function POST(req: Request) {
   const user = getOrCreateDemoUser(sessionId);
   user.onboarding = parsed.data;
   user.onboardingComplete = true;
-  user.pantry = parsed.data.pantry ?? [];
+  user.pantry = Array.from(
+    new Set(
+      (parsed.data.pantry ?? [])
+        .map((p) => p.trim().toLowerCase().slice(0, 40))
+        .filter(Boolean),
+    ),
+  );
   saveDemoUser(user);
   return NextResponse.json({ ok: true });
 }
