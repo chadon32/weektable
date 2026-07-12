@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionId } from "@/lib/session";
 import { getOrCreateDemoUser, saveDemoUser } from "@/lib/demo-store";
 import { z } from "zod";
+import { FREE_LIMITS } from "@weektable/shared";
 
 export async function GET(
   _req: Request,
@@ -13,6 +14,16 @@ export async function GET(
   const plan = user.plans.find((p) => p.id === id);
   if (!plan) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const planIndex = user.plans.findIndex((p) => p.id === id);
+  if (user.tier !== "pro" && planIndex >= FREE_LIMITS.planHistory) {
+    return NextResponse.json(
+      {
+        error: "This plan is in your archive. Upgrade to Pro to unlock full history.",
+        code: "HISTORY_LOCKED",
+      },
+      { status: 403 },
+    );
   }
   const items = user.shoppingLists[plan.shoppingListId] ?? [];
   return NextResponse.json({ planId: id, items });
@@ -38,6 +49,16 @@ export async function PATCH(
   const plan = user.plans.find((p) => p.id === id);
   if (!plan) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const planIndex = user.plans.findIndex((p) => p.id === id);
+  if (user.tier !== "pro" && planIndex >= FREE_LIMITS.planHistory) {
+    return NextResponse.json(
+      {
+        error: "This plan is in your archive. Upgrade to Pro to unlock full history.",
+        code: "HISTORY_LOCKED",
+      },
+      { status: 403 },
+    );
   }
   const items = user.shoppingLists[plan.shoppingListId] ?? [];
   const item = items.find((i) => i.id === parsed.data.itemId);

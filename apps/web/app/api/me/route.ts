@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionId } from "@/lib/session";
 import { getOrCreateDemoUser, normalizeQuotaWeek } from "@/lib/demo-store";
 import { buildQuotaSnapshot } from "@/lib/quotas";
+import { splitPlansForTier } from "@/lib/history";
 
 export async function GET() {
   const sessionId = await getSessionId();
@@ -18,12 +19,18 @@ export async function GET() {
     onboarding: user.onboarding ?? null,
     tier: user.tier,
     quota,
-    plans: user.plans.map((p) => ({
-      id: p.id,
-      weekStart: p.weekStart,
-      status: p.status,
-      weekSummary: p.weekSummary,
-      mealCount: p.meals.length,
-    })),
+    ...(() => {
+      const { visible, lockedCount } = splitPlansForTier(user.plans, user.tier);
+      return {
+        plans: visible.map((p) => ({
+          id: p.id,
+          weekStart: p.weekStart,
+          status: p.status,
+          weekSummary: p.weekSummary,
+          mealCount: p.meals.length,
+        })),
+        lockedPlanCount: lockedCount,
+      };
+    })(),
   });
 }

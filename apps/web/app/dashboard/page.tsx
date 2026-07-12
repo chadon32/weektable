@@ -22,6 +22,7 @@ interface MeResponse {
     weekSummary: string;
     mealCount: number;
   }[];
+  lockedPlanCount: number;
 }
 
 export default function DashboardPage() {
@@ -179,25 +180,46 @@ export default function DashboardPage() {
               No plans yet. Generate your first week — it takes a few seconds in demo mode.
             </p>
           ) : (
-            <ul className="mt-4 space-y-3">
-              {me.plans.map((p) => (
-                <li key={p.id}>
-                  <Link
-                    href={`/plans/${p.id}`}
-                    className="block rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-emerald-800/40"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">Week of {p.weekStart}</span>
-                      <Badge>{p.status}</Badge>
-                    </div>
-                    <p className="mt-1 text-sm text-stone-600 line-clamp-2">
-                      {p.weekSummary}
-                    </p>
-                    <p className="mt-2 text-xs text-stone-400">{p.mealCount} meals</p>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="mt-4 space-y-3">
+                {me.plans.map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      href={`/plans/${p.id}`}
+                      className="block rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-emerald-800/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">Week of {p.weekStart}</span>
+                        <Badge>{p.status}</Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-stone-600 line-clamp-2">
+                        {p.weekSummary}
+                      </p>
+                      <p className="mt-2 text-xs text-stone-400">{p.mealCount} meals</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {me.lockedPlanCount > 0 && (
+                <ul className="mt-3 space-y-3">
+                  {Array.from({ length: me.lockedPlanCount }).map((_, i) => (
+                    <li key={`locked-${i}`}>
+                      <Link
+                        href="/pricing"
+                        className="flex items-center justify-between rounded-2xl border border-dashed border-stone-300 bg-stone-100/60 p-4 text-stone-500 transition hover:border-emerald-800/40"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden>🔒</span> Archived week
+                        </span>
+                        <span className="text-sm font-medium text-emerald-900">
+                          Upgrade to unlock full history
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </section>
       </main>
