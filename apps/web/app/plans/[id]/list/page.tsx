@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/skeleton";
 import { buildStoreLinks } from "@/lib/deep-links";
 
 interface Item {
@@ -35,6 +36,7 @@ export default function ShoppingListPage() {
   const params = useParams();
   const id = params.id as string;
   const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     const res = await fetch(`/api/plans/${id}/list`);
@@ -42,6 +44,7 @@ export default function ShoppingListPage() {
       const data = await res.json();
       setItems(data.items);
     }
+    setLoading(false);
   }
 
   useEffect(() => {
@@ -83,6 +86,35 @@ export default function ShoppingListPage() {
   const firstShop = items.find((i) => !i.checked && !i.haveAtHome)?.name ?? "groceries";
   const links = buildStoreLinks(firstShop);
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <header className="border-b border-stone-200 bg-white">
+          <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+            <Link href={`/plans/${id}`} className="text-sm text-stone-600 hover:text-stone-900">
+              ← Plan
+            </Link>
+            <AppNav />
+          </div>
+        </header>
+        <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+          <p role="status" className="sr-only">
+            Loading your shopping list…
+          </p>
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <div className="space-y-4">
+            <Skeleton className="h-40" />
+            <Skeleton className="h-40" />
+            <Skeleton className="h-40" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
       <header className="border-b border-stone-200 bg-white">
@@ -120,7 +152,12 @@ export default function ShoppingListPage() {
         {grouped.map((g) => (
           <Card key={g.section}>
             <CardHeader>
-              <CardTitle className="text-base capitalize">{g.section}</CardTitle>
+              <CardTitle className="flex items-center justify-between text-base capitalize">
+                {g.section}
+                <span className="text-xs font-semibold normal-case tracking-normal text-terracotta">
+                  {g.section} · {g.items.length}
+                </span>
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {g.items.map((item) => {
@@ -141,11 +178,11 @@ export default function ShoppingListPage() {
                       />
                       <span>
                         <span
-                          className={
+                          className={`wt-checkable ${
                             item.checked
-                              ? "text-stone-400 line-through"
+                              ? "wt-checkable-done text-stone-400"
                               : "font-medium text-stone-900"
-                          }
+                          }`}
                         >
                           {item.name}
                         </span>

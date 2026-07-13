@@ -38,7 +38,7 @@ export default function AccountPage() {
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
-          <span className="text-xs font-semibold tracking-[0.2em] text-emerald-900">
+          <span className="text-xs font-semibold tracking-[0.2em] text-forest">
             WEEKTABLE
           </span>
           <AppNav />
@@ -61,9 +61,7 @@ export default function AccountPage() {
                 <p>
                   Plan:{" "}
                   <Badge
-                    className={
-                      me.tier === "pro" ? "bg-emerald-100 text-emerald-900" : ""
-                    }
+                    className={me.tier === "pro" ? "bg-cream text-forest" : ""}
                   >
                     {me.tier.toUpperCase()}
                   </Badge>
@@ -85,12 +83,12 @@ export default function AccountPage() {
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <p>
-                  <Link href="/onboarding" className="text-emerald-900 underline">
+                  <Link href="/onboarding" className="text-forest underline">
                     Edit kitchen preferences
                   </Link>
                 </p>
                 <p>
-                  <Link href="/pricing" className="text-emerald-900 underline">
+                  <Link href="/pricing" className="text-forest underline">
                     Pricing &amp; Pro
                   </Link>
                 </p>

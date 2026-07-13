@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlateTile } from "@/components/plate-tile";
+import { Skeleton } from "@/components/skeleton";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -33,6 +34,19 @@ interface PlanData {
     status: string;
     meals: MealRow[];
   };
+}
+
+function BoardHeader() {
+  return (
+    <header className="border-b border-stone-200 bg-white">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+        <Link href="/dashboard" className="text-sm text-stone-600 hover:text-stone-900">
+          ← Dashboard
+        </Link>
+        <AppNav />
+      </div>
+    </header>
+  );
 }
 
 export default function PlanPage() {
@@ -73,8 +87,22 @@ export default function PlanPage() {
 
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-stone-500">
-        Loading plan…
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <BoardHeader />
+        <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+          <p role="status" className="sr-only">
+            Loading your plan…
+          </p>
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-4 w-80" />
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={i} className="h-64" />
+            ))}
+          </div>
+        </main>
       </div>
     );
   }
@@ -87,14 +115,7 @@ export default function PlanPage() {
 
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <Link href="/dashboard" className="text-sm text-stone-600 hover:text-stone-900">
-            ← Dashboard
-          </Link>
-          <AppNav />
-        </div>
-      </header>
+      <BoardHeader />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -114,13 +135,13 @@ export default function PlanPage() {
           </div>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
           {byDay.map((day) => (
             <Card key={day.dayOfWeek}>
               <CardHeader>
                 <CardTitle className="flex items-center justify-between text-base">
-                  {day.label}
-                  <Badge>{day.meals.length} meals</Badge>
+                  <span className="weektable-display text-lg">{day.label}</span>
+                  <Badge className="xl:hidden">{day.meals.length} meals</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -130,7 +151,7 @@ export default function PlanPage() {
                 {day.meals.map((m) => (
                   <div
                     key={m.id}
-                    className="rounded-xl border border-stone-100 bg-stone-50/80 p-3"
+                    className="wt-lift rounded-xl border border-stone-100 bg-stone-50/80 p-3"
                   >
                     <p className="text-xs font-medium uppercase tracking-wide text-stone-400">
                       {m.mealType}

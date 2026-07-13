@@ -182,7 +182,7 @@ export default function OnboardingPage() {
               onClick={() => toggleGoal(g.id)}
               className={`rounded-full px-3 py-1 text-sm ${
                 goals.includes(g.id)
-                  ? "bg-emerald-900 text-white"
+                  ? "bg-forest text-white"
                   : "bg-stone-100 text-stone-700"
               }`}
             >
@@ -198,7 +198,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
-          <span className="text-xs font-semibold tracking-[0.2em] text-emerald-900">
+          <span className="text-xs font-semibold tracking-[0.2em] text-forest">
             WEEKTABLE
           </span>
           <AppNav />
