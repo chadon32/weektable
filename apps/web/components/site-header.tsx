@@ -4,7 +4,7 @@ export function SiteHeader() {
   return (
     <header className="border-b border-stone-200/80 bg-stone-50/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="text-sm font-semibold tracking-[0.2em] text-emerald-900">
+        <Link href="/" className="text-sm font-semibold tracking-[0.2em] text-forest">
           WEEKTABLE
         </Link>
         <nav className="flex items-center gap-4 text-sm text-stone-600">
@@ -16,7 +16,7 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/login"
-            className="rounded-full bg-emerald-900 px-3 py-1.5 text-stone-50 hover:bg-emerald-800"
+            className="rounded-full bg-forest px-3 py-1.5 text-stone-50 transition-colors hover:bg-forest-deep"
           >
             Sign in
           </Link>

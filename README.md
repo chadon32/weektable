@@ -10,6 +10,10 @@ This monorepo implements **P0 + P1** of the product design:
 - Recipe detail with nutrition estimates
 - Smart shopping list by store section + Walmart / Amazon / Instacart deep links
 - Free tier quotas (1 plan/week, 3 swaps/week) + Pro simulation ($15/mo target)
+- Pantry page (Free cap 30) feeding "have at home" on lists
+- Five-tab app nav (Home · Plan · List · Pantry · Account) + Account page
+- Free history limit (last 2 plans) with locked archive rows
+- Staged generation overlay; seeded 32-meal demo bank with persona-aware variety and honest cheaper/faster/protein swaps
 
 ## Quick start (demo — no keys required)
 

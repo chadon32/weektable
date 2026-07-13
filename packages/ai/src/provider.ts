@@ -8,15 +8,24 @@ export interface MealPlanGenerationInput {
   pantryNames: string[];
   weekStartIso: string;
   variationHint?: string;
+  /** Optional PRNG seed for deterministic demo generation. */
+  seed?: number;
+}
+
+export interface MealVariationInput {
+  currentMealTitle: string;
+  preferences: OnboardingPayload;
+  variation: "cheaper" | "faster" | "higher_protein" | "swap";
+  /** The meal being replaced (type, times, nutrition, ingredients). */
+  currentMeal?: PlannedMeal;
+  /** Titles already in the plan — variations must avoid these. */
+  excludeTitles?: string[];
+  seed?: number;
 }
 
 export interface AIProvider {
   generateWeeklyPlan(input: MealPlanGenerationInput): Promise<WeeklyMealPlan>;
-  generateMealVariation(input: {
-    currentMealTitle: string;
-    preferences: OnboardingPayload;
-    variation: "cheaper" | "faster" | "higher_protein" | "swap";
-  }): Promise<PlannedMeal>;
+  generateMealVariation(input: MealVariationInput): Promise<PlannedMeal>;
 }
 
 export function getAIProvider(): AIProvider {

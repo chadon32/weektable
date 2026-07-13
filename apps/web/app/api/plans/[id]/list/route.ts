@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionId } from "@/lib/session";
 import { getOrCreateDemoUser, saveDemoUser } from "@/lib/demo-store";
 import { z } from "zod";
+import { isPlanIndexLocked, HISTORY_LOCKED_BODY } from "@/lib/history";
 
 export async function GET(
   _req: Request,
@@ -13,6 +14,10 @@ export async function GET(
   const plan = user.plans.find((p) => p.id === id);
   if (!plan) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const planIndex = user.plans.findIndex((p) => p.id === id);
+  if (isPlanIndexLocked(planIndex, user.tier)) {
+    return NextResponse.json(HISTORY_LOCKED_BODY, { status: 403 });
   }
   const items = user.shoppingLists[plan.shoppingListId] ?? [];
   return NextResponse.json({ planId: id, items });
@@ -38,6 +43,10 @@ export async function PATCH(
   const plan = user.plans.find((p) => p.id === id);
   if (!plan) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  const planIndex = user.plans.findIndex((p) => p.id === id);
+  if (isPlanIndexLocked(planIndex, user.tier)) {
+    return NextResponse.json(HISTORY_LOCKED_BODY, { status: 403 });
   }
   const items = user.shoppingLists[plan.shoppingListId] ?? [];
   const item = items.find((i) => i.id === parsed.data.itemId);

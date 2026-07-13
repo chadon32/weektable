@@ -26,3 +26,11 @@ export function canSwapMeal(
   if (tier === "pro") return true;
   return swapCountThisWeek < FREE_LIMITS.swapsPerWeek;
 }
+
+export function canAddPantryItem(
+  currentCount: number,
+  tier: SubscriptionTier,
+): boolean {
+  if (tier === "pro") return true;
+  return currentCount < FREE_LIMITS.pantryItems;
+}

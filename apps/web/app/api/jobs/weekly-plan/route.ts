@@ -7,6 +7,7 @@ import { canCreateWeeklyPlan } from "@weektable/shared";
 import { getSessionId } from "@/lib/session";
 import {
   getOrCreateDemoUser,
+  normalizeQuotaWeek,
   persistWeeklyPlan,
   saveDemoUser,
 } from "@/lib/demo-store";
@@ -22,6 +23,7 @@ function mondayIso(d = new Date()): string {
 export async function POST() {
   const sessionId = await getSessionId();
   const user = getOrCreateDemoUser(sessionId);
+  normalizeQuotaWeek(user);
 
   if (!user.onboardingComplete || !user.onboarding) {
     return NextResponse.json(
@@ -46,6 +48,7 @@ export async function POST() {
       preferences: user.onboarding,
       pantryNames: user.pantry,
       weekStartIso: mondayIso(),
+      seed: Date.now() + user.weeklyPlansUsed,
     });
 
     let filtered = filterAllergensFromPlan(plan, user.onboarding.allergies);
@@ -55,6 +58,7 @@ export async function POST() {
         pantryNames: user.pantry,
         weekStartIso: mondayIso(),
         variationHint: `CRITICAL: remove allergens: ${filtered.violations.join("; ")}`,
+        seed: Date.now() + user.weeklyPlansUsed + 1,
       });
       filtered = filterAllergensFromPlan(plan, user.onboarding.allergies);
       if (!filtered.ok) {

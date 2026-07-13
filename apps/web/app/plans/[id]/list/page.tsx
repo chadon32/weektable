@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/skeleton";
 import { buildStoreLinks } from "@/lib/deep-links";
 
 interface Item {
@@ -17,6 +18,11 @@ interface Item {
   estCents: number;
   checked: boolean;
   haveAtHome: boolean;
+}
+
+interface LoadError {
+  status: number;
+  message: string;
 }
 
 const SECTION_ORDER = [
@@ -31,16 +37,43 @@ const SECTION_ORDER = [
   "other",
 ];
 
+function ListHeader({ id }: { id: string }) {
+  return (
+    <header className="border-b border-stone-200 bg-white">
+      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+        <Link href={`/plans/${id}`} className="text-sm text-stone-600 hover:text-stone-900">
+          ← Plan
+        </Link>
+        <AppNav />
+      </div>
+    </header>
+  );
+}
+
 export default function ShoppingListPage() {
   const params = useParams();
   const id = params.id as string;
   const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
 
   async function load() {
-    const res = await fetch(`/api/plans/${id}/list`);
-    if (res.ok) {
-      const data = await res.json();
+    try {
+      const res = await fetch(`/api/plans/${id}/list`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoadError({
+          status: res.status,
+          message: data.error ?? "This shopping list couldn't be loaded.",
+        });
+        return;
+      }
+      setLoadError(null);
       setItems(data.items);
+    } catch {
+      setLoadError({ status: 0, message: "Network error. Please try again." });
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -83,16 +116,59 @@ export default function ShoppingListPage() {
   const firstShop = items.find((i) => !i.checked && !i.haveAtHome)?.name ?? "groceries";
   const links = buildStoreLinks(firstShop);
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <ListHeader id={id} />
+        <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+          <p role="status" className="sr-only">
+            Loading your shopping list…
+          </p>
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <div className="space-y-4">
+            <Skeleton className="h-40" />
+            <Skeleton className="h-40" />
+            <Skeleton className="h-40" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <ListHeader id={id} />
+        <main className="mx-auto flex max-w-3xl justify-center px-4 py-16">
+          <Card className="max-w-md">
+            <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+              {loadError.status === 403 && (
+                <span aria-hidden className="text-3xl">
+                  🔒
+                </span>
+              )}
+              <h1 className="weektable-display text-xl font-semibold text-stone-900">
+                This shopping list isn&apos;t available
+              </h1>
+              <p className="text-sm text-stone-600">{loadError.message}</p>
+              {loadError.status === 403 && (
+                <Link href="/pricing" className="mt-2">
+                  <Button>Upgrade to Pro</Button>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-          <Link href={`/plans/${id}`} className="text-sm text-stone-600 hover:text-stone-900">
-            ← Plan
-          </Link>
-          <AppNav />
-        </div>
-      </header>
+      <ListHeader id={id} />
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <div>
           <h1 className="weektable-display text-3xl font-semibold">Shopping list</h1>
@@ -120,7 +196,12 @@ export default function ShoppingListPage() {
         {grouped.map((g) => (
           <Card key={g.section}>
             <CardHeader>
-              <CardTitle className="text-base capitalize">{g.section}</CardTitle>
+              <CardTitle className="flex items-center justify-between text-base capitalize">
+                {g.section}
+                <span className="text-xs font-semibold normal-case tracking-normal text-terracotta">
+                  {g.items.length} items
+                </span>
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {g.items.map((item) => {
@@ -141,11 +222,11 @@ export default function ShoppingListPage() {
                       />
                       <span>
                         <span
-                          className={
+                          className={`wt-checkable ${
                             item.checked
-                              ? "text-stone-400 line-through"
+                              ? "wt-checkable-done text-stone-400"
                               : "font-medium text-stone-900"
-                          }
+                          }`}
                         >
                           {item.name}
                         </span>

@@ -64,6 +64,9 @@ export default function LoginPage() {
                 {loading ? "Starting…" : "Continue"}
               </Button>
             </form>
+            <p className="mt-3 text-center text-xs text-stone-500">
+              Demo session — any email works, nothing is stored.
+            </p>
             <p className="mt-4 text-center text-xs text-stone-500">
               <Link href="/" className="underline">
                 Back home

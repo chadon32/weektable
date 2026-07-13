@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppNav } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { GenerationOverlay } from "@/components/generation-overlay";
+import { Skeleton } from "@/components/skeleton";
+import { PlateTile } from "@/components/plate-tile";
 import type { QuotaSnapshot } from "@weektable/shared";
 
 interface MeResponse {
@@ -22,14 +25,31 @@ interface MeResponse {
     weekSummary: string;
     mealCount: number;
   }[];
+  lockedPlanCount: number;
+}
+
+function DashboardHeader() {
+  return (
+    <header className="border-b border-stone-200 bg-white">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+        <span className="text-xs font-semibold tracking-[0.2em] text-forest">
+          WEEKTABLE
+        </span>
+        <AppNav />
+      </div>
+    </header>
+  );
 }
 
 export default function DashboardPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [genStatus, setGenStatus] = useState<null | "working" | "done">(null);
   const [error, setError] = useState<string | null>(null);
+  const remainderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const doneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMounted = useRef(true);
 
   async function load() {
     const res = await fetch("/api/me");
@@ -43,21 +63,45 @@ export default function DashboardPage() {
     load();
   }, []);
 
+  // Extra A: generate() schedules nested timers that eventually call
+  // router.push. If the page unmounts before they fire, clear them — and
+  // flip isMounted so a fetch that resolves after unmount can't schedule a
+  // fresh timer — so a stale navigation never yanks the user off whatever
+  // screen they're on.
+  useEffect(() => {
+    isMounted.current = true; // re-arm after StrictMode's dev remount
+    return () => {
+      isMounted.current = false;
+      if (remainderTimer.current) clearTimeout(remainderTimer.current);
+      if (doneTimer.current) clearTimeout(doneTimer.current);
+    };
+  }, []);
+
   async function generate() {
-    setGenerating(true);
+    setGenStatus("working");
     setError(null);
+    const startedAt = Date.now();
     try {
       const res = await fetch("/api/jobs/weekly-plan", { method: "POST" });
       const data = await res.json();
+      if (!isMounted.current) return;
       if (!res.ok) {
-        setError(data.error ?? "Failed");
+        setGenStatus(null);
+        setError(data.error ?? "Generation failed");
         return;
       }
-      router.push(`/plans/${data.mealPlanId}`);
+      const remaining = Math.max(0, 4200 - (Date.now() - startedAt));
+      remainderTimer.current = setTimeout(() => {
+        if (!isMounted.current) return;
+        setGenStatus("done");
+        doneTimer.current = setTimeout(() => {
+          router.push(`/plans/${data.mealPlanId}`);
+        }, 700);
+      }, remaining);
     } catch {
+      if (!isMounted.current) return;
+      setGenStatus(null);
       setError("Network error");
-    } finally {
-      setGenerating(false);
     }
   }
 
@@ -72,22 +116,36 @@ export default function DashboardPage() {
 
   if (loading || !me) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-stone-500">
-        Loading your kitchen…
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <DashboardHeader />
+        <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+          <p role="status" className="sr-only">
+            Loading your dashboard…
+          </p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-48" />
+              <Skeleton className="h-4 w-64" />
+            </div>
+            <Skeleton className="h-10 w-40" />
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
+          </div>
+          <Skeleton className="h-40" />
+        </main>
       </div>
     );
   }
 
+  const showEmptyState = me.plans.length === 0 && me.lockedPlanCount === 0;
+
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <span className="text-xs font-semibold tracking-[0.2em] text-emerald-900">
-            WEEKTABLE
-          </span>
-          <AppNav />
-        </div>
-      </header>
+      {genStatus && <GenerationOverlay status={genStatus} />}
+      <DashboardHeader />
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -96,14 +154,17 @@ export default function DashboardPage() {
             </h1>
             <p className="mt-1 text-stone-600">
               {me.email} ·{" "}
-              <Badge className={me.tier === "pro" ? "bg-emerald-100 text-emerald-900" : ""}>
+              <Badge className={me.tier === "pro" ? "bg-cream text-forest" : ""}>
                 {me.tier.toUpperCase()}
               </Badge>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={generate} disabled={generating || !me.quota.canCreateWeeklyPlan}>
-              {generating ? "Building your week…" : "Generate this week"}
+            <Button
+              onClick={generate}
+              disabled={genStatus !== null || !me.quota.canCreateWeeklyPlan}
+            >
+              {genStatus ? "Building your week…" : "Generate this week"}
             </Button>
             {me.tier === "free" ? (
               <Button variant="outline" onClick={() => setTier("pro")}>
@@ -149,7 +210,7 @@ export default function DashboardPage() {
             <CardContent>
               <p className="text-sm text-stone-600">
                 Pro is $15/mo for unlimited plans.{" "}
-                <Link href="/pricing" className="text-emerald-900 underline">
+                <Link href="/pricing" className="text-forest underline">
                   See pricing
                 </Link>
               </p>
@@ -174,30 +235,70 @@ export default function DashboardPage() {
 
         <section>
           <h2 className="text-lg font-semibold">Your plans</h2>
-          {me.plans.length === 0 ? (
-            <p className="mt-3 text-stone-500">
-              No plans yet. Generate your first week — it takes a few seconds in demo mode.
-            </p>
+          {showEmptyState ? (
+            <div className="mt-4 flex flex-col items-center gap-4 rounded-3xl border border-stone-200 bg-white px-6 py-12 text-center">
+              <PlateTile size="lg" title="Your first week" />
+              <div>
+                <h3 className="weektable-display text-2xl font-semibold text-stone-900">
+                  Nothing planned yet
+                </h3>
+                <p className="mt-2 max-w-sm text-stone-500">
+                  Generate your first week — it takes about five seconds.
+                </p>
+              </div>
+              <Button
+                onClick={generate}
+                disabled={genStatus !== null || !me.quota.canCreateWeeklyPlan}
+              >
+                {genStatus ? "Building your week…" : "Generate this week"}
+              </Button>
+            </div>
           ) : (
-            <ul className="mt-4 space-y-3">
-              {me.plans.map((p) => (
-                <li key={p.id}>
-                  <Link
-                    href={`/plans/${p.id}`}
-                    className="block rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-emerald-800/40"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">Week of {p.weekStart}</span>
-                      <Badge>{p.status}</Badge>
-                    </div>
-                    <p className="mt-1 text-sm text-stone-600 line-clamp-2">
-                      {p.weekSummary}
-                    </p>
-                    <p className="mt-2 text-xs text-stone-400">{p.mealCount} meals</p>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <>
+              {me.plans.length > 0 && (
+                <ul className="mt-4 space-y-3">
+                  {me.plans.map((p) => (
+                    <li key={p.id}>
+                      <Link
+                        href={`/plans/${p.id}`}
+                        className="wt-lift flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4"
+                      >
+                        <PlateTile size="sm" title={p.weekStart} hint={p.weekSummary} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium">Week of {p.weekStart}</span>
+                            <Badge>{p.status}</Badge>
+                          </div>
+                          <p className="mt-1 text-sm text-stone-600 line-clamp-2">
+                            {p.weekSummary}
+                          </p>
+                          <p className="mt-2 text-xs text-stone-400">{p.mealCount} meals</p>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {me.lockedPlanCount > 0 && (
+                <ul className="mt-3 space-y-3">
+                  {Array.from({ length: me.lockedPlanCount }).map((_, i) => (
+                    <li key={`locked-${i}`}>
+                      <Link
+                        href="/pricing"
+                        className="wt-lift flex items-center justify-between rounded-2xl border border-dashed border-stone-300 bg-stone-100/60 p-4 text-stone-500"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden>🔒</span> Archived week
+                        </span>
+                        <span className="text-sm font-medium text-forest">
+                          Upgrade to unlock full history
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </section>
       </main>
