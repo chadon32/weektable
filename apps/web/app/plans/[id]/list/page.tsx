@@ -20,6 +20,11 @@ interface Item {
   haveAtHome: boolean;
 }
 
+interface LoadError {
+  status: number;
+  message: string;
+}
+
 const SECTION_ORDER = [
   "produce",
   "dairy",
@@ -32,19 +37,44 @@ const SECTION_ORDER = [
   "other",
 ];
 
+function ListHeader({ id }: { id: string }) {
+  return (
+    <header className="border-b border-stone-200 bg-white">
+      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+        <Link href={`/plans/${id}`} className="text-sm text-stone-600 hover:text-stone-900">
+          ← Plan
+        </Link>
+        <AppNav />
+      </div>
+    </header>
+  );
+}
+
 export default function ShoppingListPage() {
   const params = useParams();
   const id = params.id as string;
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
 
   async function load() {
-    const res = await fetch(`/api/plans/${id}/list`);
-    if (res.ok) {
-      const data = await res.json();
+    try {
+      const res = await fetch(`/api/plans/${id}/list`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoadError({
+          status: res.status,
+          message: data.error ?? "This shopping list couldn't be loaded.",
+        });
+        return;
+      }
+      setLoadError(null);
       setItems(data.items);
+    } catch {
+      setLoadError({ status: 0, message: "Network error. Please try again." });
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -89,14 +119,7 @@ export default function ShoppingListPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
-        <header className="border-b border-stone-200 bg-white">
-          <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-            <Link href={`/plans/${id}`} className="text-sm text-stone-600 hover:text-stone-900">
-              ← Plan
-            </Link>
-            <AppNav />
-          </div>
-        </header>
+        <ListHeader id={id} />
         <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
           <p role="status" className="sr-only">
             Loading your shopping list…
@@ -115,16 +138,37 @@ export default function ShoppingListPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <ListHeader id={id} />
+        <main className="mx-auto flex max-w-3xl justify-center px-4 py-16">
+          <Card className="max-w-md">
+            <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+              {loadError.status === 403 && (
+                <span aria-hidden className="text-3xl">
+                  🔒
+                </span>
+              )}
+              <h1 className="weektable-display text-xl font-semibold text-stone-900">
+                This shopping list isn&apos;t available
+              </h1>
+              <p className="text-sm text-stone-600">{loadError.message}</p>
+              {loadError.status === 403 && (
+                <Link href="/pricing" className="mt-2">
+                  <Button>Upgrade to Pro</Button>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-          <Link href={`/plans/${id}`} className="text-sm text-stone-600 hover:text-stone-900">
-            ← Plan
-          </Link>
-          <AppNav />
-        </div>
-      </header>
+      <ListHeader id={id} />
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <div>
           <h1 className="weektable-display text-3xl font-semibold">Shopping list</h1>
@@ -155,7 +199,7 @@ export default function ShoppingListPage() {
               <CardTitle className="flex items-center justify-between text-base capitalize">
                 {g.section}
                 <span className="text-xs font-semibold normal-case tracking-normal text-terracotta">
-                  {g.section} · {g.items.length}
+                  {g.items.length} items
                 </span>
               </CardTitle>
             </CardHeader>

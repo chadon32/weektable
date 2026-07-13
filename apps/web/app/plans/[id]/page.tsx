@@ -36,6 +36,11 @@ interface PlanData {
   };
 }
 
+interface LoadError {
+  status: number;
+  message: string;
+}
+
 function BoardHeader() {
   return (
     <header className="border-b border-stone-200 bg-white">
@@ -53,12 +58,26 @@ export default function PlanPage() {
   const params = useParams();
   const id = params.id as string;
   const [data, setData] = useState<PlanData | null>(null);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
-    const res = await fetch(`/api/plans/${id}`);
-    if (res.ok) setData(await res.json());
+    try {
+      const res = await fetch(`/api/plans/${id}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoadError({
+          status: res.status,
+          message: json.error ?? "This plan couldn't be loaded.",
+        });
+        return;
+      }
+      setLoadError(null);
+      setData(json);
+    } catch {
+      setLoadError({ status: 0, message: "Network error. Please try again." });
+    }
   }
 
   useEffect(() => {
@@ -83,6 +102,34 @@ export default function PlanPage() {
     } finally {
       setBusy(null);
     }
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-stone-50 pb-24 md:pb-8">
+        <BoardHeader />
+        <main className="mx-auto flex max-w-6xl justify-center px-4 py-16">
+          <Card className="max-w-md">
+            <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
+              {loadError.status === 403 && (
+                <span aria-hidden className="text-3xl">
+                  🔒
+                </span>
+              )}
+              <h1 className="weektable-display text-xl font-semibold text-stone-900">
+                This plan isn&apos;t available
+              </h1>
+              <p className="text-sm text-stone-600">{loadError.message}</p>
+              {loadError.status === 403 && (
+                <Link href="/pricing" className="mt-2">
+                  <Button>Upgrade to Pro</Button>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
   }
 
   if (!data) {
