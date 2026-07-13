@@ -49,6 +49,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const remainderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const doneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMounted = useRef(true);
 
   async function load() {
     const res = await fetch("/api/me");
@@ -63,10 +64,14 @@ export default function DashboardPage() {
   }, []);
 
   // Extra A: generate() schedules nested timers that eventually call
-  // router.push. If the page unmounts before they fire, clear them so a
-  // stale navigation never yanks the user off whatever screen they're on.
+  // router.push. If the page unmounts before they fire, clear them — and
+  // flip isMounted so a fetch that resolves after unmount can't schedule a
+  // fresh timer — so a stale navigation never yanks the user off whatever
+  // screen they're on.
   useEffect(() => {
+    isMounted.current = true; // re-arm after StrictMode's dev remount
     return () => {
+      isMounted.current = false;
       if (remainderTimer.current) clearTimeout(remainderTimer.current);
       if (doneTimer.current) clearTimeout(doneTimer.current);
     };
@@ -79,6 +84,7 @@ export default function DashboardPage() {
     try {
       const res = await fetch("/api/jobs/weekly-plan", { method: "POST" });
       const data = await res.json();
+      if (!isMounted.current) return;
       if (!res.ok) {
         setGenStatus(null);
         setError(data.error ?? "Generation failed");
@@ -86,12 +92,14 @@ export default function DashboardPage() {
       }
       const remaining = Math.max(0, 4200 - (Date.now() - startedAt));
       remainderTimer.current = setTimeout(() => {
+        if (!isMounted.current) return;
         setGenStatus("done");
         doneTimer.current = setTimeout(() => {
           router.push(`/plans/${data.mealPlanId}`);
         }, 700);
       }, remaining);
     } catch {
+      if (!isMounted.current) return;
       setGenStatus(null);
       setError("Network error");
     }
